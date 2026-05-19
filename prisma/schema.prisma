@@ -1,0 +1,63 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Service {
+  id              String            @id @default(uuid())
+  name            String            @unique
+  leads           Lead[]
+  allocationState AllocationState?
+}
+
+model Provider {
+  id                   String            @id @default(uuid())
+  name                 String
+  monthly_quota        Int               @default(10)
+  leads_received_count Int               @default(0)
+  quota_reset_token    String?
+  assignments          LeadAssignment[]
+}
+
+model Lead {
+  id            String            @id @default(uuid())
+  customer_name String
+  phone_number  String
+  city          String
+  service_id    String
+  service       Service           @relation(fields: [service_id], references: [id])
+  description   String?
+  created_at    DateTime          @default(now())
+  assignments   LeadAssignment[]
+
+  @@unique([phone_number, service_id])
+}
+
+model LeadAssignment {
+  id          String   @id @default(uuid())
+  lead_id     String
+  lead        Lead     @relation(fields: [lead_id], references: [id])
+  provider_id String
+  provider    Provider @relation(fields: [provider_id], references: [id])
+  assigned_at DateTime @default(now())
+}
+
+model AllocationState {
+  id                  String  @id @default(uuid())
+  service_id          String  @unique
+  service             Service @relation(fields: [service_id], references: [id])
+  last_assigned_index Int     @default(0)
+}
+
+model WebhookEvent {
+  id              String   @id @default(uuid())
+  event_type      String
+  idempotency_key String
+  processed_at    DateTime @default(now())
+
+  @@unique([event_type, idempotency_key])
+}
